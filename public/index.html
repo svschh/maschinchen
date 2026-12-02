@@ -315,7 +315,7 @@ var CRAFT={haekeln:'Häkeln',stricken:'Stricken',naehen:'Nähen',sonstiges:'Hand
 var LSKEY='anleitungslog.v1', SEEDKEY='anleitungslog.seeded';
 var app=document.getElementById('app');
 var lib={}, dirty={}, ver={}, timers={}, deleted={}, store=null, queue=Promise.resolve(), ready=false;
-var editMode=false,confirmGrpDel='';
+var editMode=false,confirmGrpDel='',archOpen=false;
 var storeNote='',slow=false,route='', confirmDel=false, confirmReset=false;
 var photoList=[], watchId='', unwatch=null, photoMsg='', lbIndex=null, lbConfirm=false, sz=null, MAXPH=12;
 
@@ -866,7 +866,7 @@ function renderGroup(g){
   h+='<span class="eyebrow sec-h" style="display:block">In Arbeit ('+act.length+')</span>';
   h+=act.length?'<ul class="cards">'+act.map(function(i){return verCard(i,false);}).join('')+'</ul>':'<p class="sizehint">Keine Version in Arbeit.</p>';
   if(arch.length){
-    h+='<span class="eyebrow sec-h" style="display:block">Archiviert ('+arch.length+')</span><ul class="cards">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>';
+    h+='<button class="btn ghost" data-act="arch-toggle" type="button" aria-expanded="'+(archOpen?'true':'false')+'" style="margin-top:22px">'+(archOpen?'▾':'▸')+' Archiviert ('+arch.length+')</button>'+(archOpen?'<ul class="cards" style="margin-top:12px">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>':'');
   }
   if(confirmGrpDel===g){
     h+='<div class="foot"><span class="q">Die ganze Anleitung mit allen Versionen und der Ursprungsanleitung löschen?</span><div class="row"><button class="btn danger" data-act="grp-del-yes" data-id="'+esc(g)+'" type="button">Ja, ganze Anleitung löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div></div>';
@@ -1034,7 +1034,7 @@ function render(){
   if(route&&route.indexOf('g:')===0)renderGroup(route.slice(2));else if(route)renderPattern(lib[route]);else renderLibrary();
   renderLb();
 }
-function go(id){confirmGrpDel='';editMode=false;expMsg='';route=id||'';confirmDel=false;confirmReset=false;lbIndex=null;lbConfirm=false;render();window.scrollTo(0,0);}
+function go(id){confirmGrpDel='';archOpen=false;editMode=false;expMsg='';route=id||'';confirmDel=false;confirmReset=false;lbIndex=null;lbConfirm=false;render();window.scrollTo(0,0);}
 
 /* ---------- Aktionen ---------- */
 function setStep(d,id,on){
@@ -1056,6 +1056,7 @@ function onAct(act,el){
     case 'master-replace':openImport(id);return;
     case 'copy-ver':if(d)copyVersion(route);return;
     case 'cancel':confirmDel=false;confirmReset=false;confirmGrpDel='';render();return;
+    case 'arch-toggle':archOpen=!archOpen;render();return;
     case 'grp-del':confirmGrpDel=id;render();return;
     case 'grp-del-yes':delGroup(id);return;
     case 'reset':confirmReset=true;confirmDel=false;render();return;
