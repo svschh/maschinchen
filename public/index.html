@@ -868,10 +868,8 @@ function renderGroup(g){
   if(arch.length){
     h+='<button class="eyebrow sec-h arch-tg" data-act="arch-toggle" type="button" aria-expanded="'+(archOpen?'true':'false')+'">'+(archOpen?'▾':'▸')+' Archiviert ('+arch.length+')</button>'+(archOpen?'<ul class="cards">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>':'');
   }
-  if(confirmGrpDel===g){
-    h+='<div class="foot"><span class="q">Die ganze Anleitung mit allen Versionen und der Ursprungsanleitung löschen?</span><div class="row"><button class="btn danger" data-act="grp-del-yes" data-id="'+esc(g)+'" type="button">Ja, ganze Anleitung löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div></div>';
-  }else h+='<div class="row" style="margin-top:26px"><button class="btn ghost" data-act="grp-del" data-id="'+esc(g)+'" type="button">Ganze Anleitung löschen</button></div>';
-  h+='<span class="eyebrow sec-h" style="display:block">Ursprungsanleitung</span><p class="sizehint">Neue Versionen starten immer mit dieser Fassung. Änderungen daran gelten nur für neue Versionen, bestehende bleiben unverändert.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="master-open" data-id="'+esc(g)+'" type="button">Ursprungsanleitung öffnen</button><button class="btn ghost" data-act="master-replace" data-id="'+esc(g)+'" type="button">Aktualisierte JSON einspielen</button></div>';
+  h+='<span class="eyebrow sec-h" style="display:block">Ursprungsanleitung</span><p class="sizehint">Neue Versionen starten immer mit dieser Fassung. Änderungen daran gelten nur für neue Versionen, bestehende bleiben unverändert.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="master-open" data-id="'+esc(g)+'" type="button">Ursprungsanleitung öffnen</button><button class="btn ghost" data-act="master-replace" data-id="'+esc(g)+'" type="button">Aktualisierte JSON einspielen</button></div><button class="btn ghost" data-act="grp-del" data-id="'+esc(g)+'" type="button">Ganze Anleitung löschen</button></div>';
+  if(confirmGrpDel===g)h+='<div class="foot"><span class="q">Die ganze Anleitung mit allen Versionen und der Ursprungsanleitung löschen?</span><div class="row"><button class="btn danger" data-act="grp-del-yes" data-id="'+esc(g)+'" type="button">Ja, ganze Anleitung löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div></div>';
   app.innerHTML=h;
 }
 function renderLibrary(){
