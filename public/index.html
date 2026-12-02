@@ -837,10 +837,11 @@ var CHEV='<svg class="chev" viewBox="0 0 18 18" aria-hidden="true"><path d="M4 7
 
 /* ---------- Versionen: mehrere Durchgänge derselben Anleitung ---------- */
 function grpOf(id){var d=lib[id];return (d&&d.grp)||id;}
-function groupIds(g){return Object.keys(lib).filter(function(i){return grpOf(i)===g;});}
+function groupIds(g){return Object.keys(lib).filter(function(i){return grpOf(i)===g&&!lib[i].isMaster;});}
+function masterOf(g){var k=Object.keys(lib);for(var i=0;i<k.length;i++){if(lib[k[i]].isMaster&&lib[k[i]].grp===g)return k[i];}return '';}
 function byCreated(a,b){return (lib[a].created||0)-(lib[b].created||0);}
-function vLabel(id){var d=lib[id];if(d&&d.vname)return d.vname;var l=groupIds(grpOf(id)).sort(byCreated);return 'Version '+(l.indexOf(id)+1);}
-function isArch(d){return d.archived===true||(d.archived!==false&&stats(d).pct===100);}
+function vLabel(id){var d=lib[id];if(d&&d.isMaster)return 'Ursprungsanleitung';if(d&&d.vname)return d.vname;var l=groupIds(grpOf(id)).sort(byCreated);return 'Version '+(l.indexOf(id)+1);}
+function isArch(d){return !d.isMaster&&(d.archived===true||(d.archived!==false&&stats(d).pct===100));}
 function cur(){return route&&route.indexOf('g:')!==0&&lib[route]?route:'';}
 function verCard(id,arch){
   var d=lib[id],s=stats(d);
@@ -866,11 +867,12 @@ function renderGroup(g){
   if(arch.length){
     h+='<span class="eyebrow sec-h" style="display:block">Archiviert ('+arch.length+')</span><ul class="cards">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>';
   }
+  h+='<span class="eyebrow sec-h" style="display:block">Ursprungsanleitung</span><p class="sizehint">Neue Versionen starten immer mit dieser Fassung. Änderungen daran gelten nur für neue Versionen, bestehende bleiben unverändert.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="master-open" data-id="'+esc(g)+'" type="button">Ursprungsanleitung öffnen</button><button class="btn ghost" data-act="master-replace" data-id="'+esc(g)+'" type="button">Aktualisierte JSON einspielen</button></div>';
   app.innerHTML=h;
 }
 function renderLibrary(){
   var groups={};
-  Object.keys(lib).forEach(function(id){var g=grpOf(id);(groups[g]=groups[g]||[]).push(id);});
+  Object.keys(lib).forEach(function(id){if(lib[id].isMaster)return;var g=grpOf(id);(groups[g]=groups[g]||[]).push(id);});
   var gids=Object.keys(groups).sort(function(a,b){
     function mx(g){return Math.max.apply(null,groups[g].map(function(i){return lib[i].updated||0;}));}
     return mx(b)-mx(a);
@@ -962,7 +964,7 @@ function renderPattern(d){
   h+='<div class="track"><i class="'+(s.pct===100?'full':'')+'" style="width:'+s.pct+'%"></i></div></div>';
 
   h+='<div class="p-head"><span class="eyebrow">'+esc(CRAFT[d.craft]||'Handarbeit')+'</span><h1>'+esc(d.title)+'</h1>';
-  h+='<div class="vrow"><span class="sizehint">Version: <b>'+esc(vLabel(route))+'</b></span><button class="btn ghost" data-act="nv-rename" type="button">Bearbeiten</button></div>';
+  h+=d.isMaster?'<div class="banner"><p><b>Ursprungsanleitung.</b> Neue Versionen starten mit dieser Fassung. Änderungen hier gelten nicht für bereits angelegte Versionen.</p></div>':'<div class="vrow"><span class="sizehint">Version: <b>'+esc(vLabel(route))+'</b></span><button class="btn ghost" data-act="nv-rename" type="button">Bearbeiten</button></div>';
   if(d.wool||d.needle)h+='<dl class="meta">'+(d.wool?'<dt>Meine Wolle</dt><dd>'+escL(d.wool)+'</dd>':'')+(d.needle?'<dt>Meine Nadeln</dt><dd>'+esc(d.needle)+'</dd>':'')+'</dl>';
   if(s.pct===100)h+='<span class="done-flag">Fertig</span>';
   if(isArch(d))h+='<div class="banner"><p>Diese Version liegt im Archiv'+(s.pct===100?' (abgeschlossen)':'')+'.</p><button class="btn" data-act="unarch" type="button">Wieder in Arbeit nehmen</button></div>';
@@ -1011,7 +1013,7 @@ function renderPattern(d){
   }else{
     h+='<div class="row"><button class="btn" data-act="exp-dl" type="button">Als JSON herunterladen</button><button class="btn ghost" data-act="exp-copy" type="button">JSON kopieren</button></div>';
     if(expMsg)h+='<p class="sizehint">'+esc(expMsg)+'</p>';
-    h+='<div class="row">'+(isArch(d)?'':'<button class="btn ghost" data-act="arch" type="button">In Archiv verschieben</button>')+'<button class="btn ghost" data-act="reset" type="button">Fortschritt zurücksetzen</button><button class="btn ghost" data-act="del" type="button">Anleitung löschen</button></div>';
+    h+='<div class="row">'+((isArch(d)||d.isMaster)?'':'<button class="btn ghost" data-act="arch" type="button">In Archiv verschieben</button>')+(d.isMaster?'':'<button class="btn ghost" data-act="copy-ver" type="button">Version kopieren</button>')+'<button class="btn ghost" data-act="reset" type="button">Fortschritt zurücksetzen</button>'+(d.isMaster?'':'<button class="btn ghost" data-act="del" type="button">Anleitung löschen</button>')+'</div>';
   }
   h+='</div>';
   app.innerHTML=h;
@@ -1043,6 +1045,9 @@ function onAct(act,el){
     case 'back':go(d?'g:'+grpOf(route):'');return;
     case 'nv-open':nvOpen('new',id);return;
     case 'nv-rename':if(d)nvOpen('rename',route);return;
+    case 'master-open':go(ensureMaster(id));return;
+    case 'master-replace':openImport(id);return;
+    case 'copy-ver':if(d)copyVersion(route);return;
     case 'cancel':confirmDel=false;confirmReset=false;render();return;
     case 'reset':confirmReset=true;confirmDel=false;render();return;
     case 'del':confirmDel=true;confirmReset=false;render();return;
@@ -1095,11 +1100,21 @@ app.addEventListener('click',function(ev){
 /* ---------- Import-Fenster ---------- */
 var imp=document.getElementById('imp'),paste=document.getElementById('paste'),errEl=document.getElementById('err'),fileEl=document.getElementById('file');
 function showErr(m){errEl.textContent=m;errEl.hidden=!m;}
-function openImport(){paste.value='';fileEl.value='';showErr('');imp.hidden=false;}
-function closeImport(){imp.hidden=true;}
+var impReplace='';
+function openImport(g){impReplace=g||'';paste.value='';fileEl.value='';showErr('');document.getElementById('impT').textContent=impReplace?'Ursprungsanleitung aktualisieren':'Anleitung importieren';document.getElementById('impGo').textContent=impReplace?'Aktualisieren':'Importieren';imp.hidden=false;}
+function closeImport(){imp.hidden=true;impReplace='';}
 function doImport(text){
   try{
     var d=parseText(text),id=newId(),ph=d._photos||[];delete d._photos;
+    if(impReplace){
+      var g=impReplace,mid=ensureMaster(g),m=lib[mid];
+      CONTENT.forEach(function(k){if(d[k]!==undefined)m[k]=d[k];});
+      m.done={};m.counts={};m.mats={};m.folded={};delete m.base;delete m.archived;
+      if(ph.length){delAllPhotos(mid);m.cover='';m.coverId='';}
+      touch(mid,true);closeImport();go('g:'+g);
+      if(ph.length)setTimeout(function(){importPhotos(mid,ph);},500);
+      return;
+    }
     lib[id]=d;touch(id,true);closeImport();go(id);
     if(ph.length)importPhotos(id,ph);
   }catch(e){showErr(e.message);}
@@ -1349,6 +1364,7 @@ function renderSz(){
 }
 function szSave(){
   var d=lib[route];if(!d||!sz)return;
+  snapBase(d);
   var rows=sz.rows,names=rows.map(function(r){return r.name.trim();}),seen={},i;
   for(i=0;i<names.length;i++){
     if(!names[i]){sz.err='Jede Größe braucht einen Namen.';renderSz();return;}
@@ -1524,6 +1540,7 @@ edEl.addEventListener('click',function(ev){
   var a=el.getAttribute('data-act'),d=lib[route];
   if(a==='ed-cancel'){edClose();return;}
   if(!d)return;var t=edTarget(d,ed.si,ed.ti);if(!t){edClose();return;}
+  if(a==='ed-save')snapBase(d);
   function val(i){var e=document.getElementById(i);return e?e.value:null;}
   if(a==='ed-reset'){
     if(t.o){for(var k in t.o){if(t.o[k]===''||t.o[k]==null)delete t[k];else t[k]=t.o[k];}delete t.o;}
@@ -1592,6 +1609,7 @@ ggEl.addEventListener('click',function(ev){
   if(!d)return;
   if(a==='gg-clear'){gg.um='';gg.ur='';gg.umc='';gg.urc='';gg.err='';renderGg();return;}
   if(a==='gg-save'){
+    snapBase(d);
     var om=num(gg.om),or=num(gg.or),um=num(gg.um),ur=num(gg.ur);
     var g0=d.gauge||{};
     d.gauge={om:om,or:or,um:um,ur:ur,use:true};
@@ -1610,12 +1628,26 @@ document.getElementById('specCopy').addEventListener('click',function(){
   try{navigator.clipboard.writeText(SPEC).then(ok,fallback);}catch(e){fallback();}
 });
 
+/* ---------- Ursprungsanleitung sichern (für neue Versionen) ---------- */
+var CONTENT=['title','craft','sizes','size','meta','materials','sections','dims','formulas','help','gauge'];
+function snapBase(d){
+  if(!d||d.base)return;
+  var o={};CONTENT.forEach(function(k){if(d[k]!==undefined)o[k]=JSON.parse(JSON.stringify(d[k]));});
+  d.base=o;
+}
+function revertEdits(d){
+  (d.sections||[]).forEach(function(sec){
+    function rv(t){if(t&&t.o){for(var k in t.o){if(t.o[k]===''||t.o[k]==null)delete t[k];else t[k]=t.o[k];}delete t.o;}}
+    rv(sec);(sec.steps||[]).forEach(rv);
+  });
+}
+
 /* ---------- Neue Version / Umbenennen ---------- */
 var nvEl=document.getElementById('nv'),nvIn=document.getElementById('nvIn'),nvMode='',nvTarget='';
 function nvOpen(mode,t){
   nvMode=mode;nvTarget=t;
   document.getElementById('nvT').textContent=mode==='new'?'Neue Version':'Version bearbeiten';
-  document.getElementById('nvP').textContent=mode==='new'?'Die neue Version startet ohne Fortschritt und ohne eigene Maschenprobe, Texte und Größen werden übernommen. Gib ihr einen Namen, zum Beispiel die Wolle.':'Name, verwendete Wolle und Nadelstärke dieser Version.';
+  document.getElementById('nvP').textContent=mode==='new'?'Die neue Version startet ohne Fortschritt und ohne eigene Maschenprobe, mit der ursprünglichen Anleitung (ohne deine Textänderungen aus anderen Versionen). Gib ihr einen Namen, zum Beispiel die Wolle.':'Name, verwendete Wolle und Nadelstärke dieser Version.';
   document.getElementById('nvGo').textContent=mode==='new'?'Anlegen':'Speichern';
   var d0=mode==='new'?null:lib[t];
   nvIn.value=mode==='new'?'Version '+(groupIds(t).length+1):vLabel(t);
@@ -1629,19 +1661,57 @@ function nvSubmit(){
   var wool=document.getElementById('nvWool').value.trim(),needle=document.getElementById('nvNeedle').value.trim();
   if(nvMode==='rename'){var dd=lib[nvTarget];if(dd){dd.vname=name;dd.wool=wool;dd.needle=needle;touch(nvTarget,true);}nvClose();render();return;}
   if(nvMode!=='new')return;
-  var g=nvTarget,ids=groupIds(g).sort(function(a,b){return (lib[b].updated||0)-(lib[a].updated||0);});
+  var g=nvTarget,ids=groupIds(g);
   if(!ids.length){nvClose();return;}
-  var src=ids[0],nd=JSON.parse(JSON.stringify(lib[src])),nid=newId(),now=Date.now();
-  delete nd.archived;
+  var mid=ensureMaster(g),m=lib[mid],nd=JSON.parse(JSON.stringify(m)),nid=newId(),now=Date.now();
+  cleanOrig(nd);
+  delete nd.isMaster;delete nd.archived;
   nd.id=nid;nd.grp=g;nd.vname=name||('Version '+(ids.length+1));nd.wool=wool;nd.needle=needle;
   nd.done={};nd.counts={};nd.mats={};nd.folded={};nd.created=now;nd.updated=now;
+  if(nd.sizes.indexOf(m.size)<0)nd.size=nd.sizes[0]||'';
   if(nd.gauge){nd.gauge.um=null;nd.gauge.ur=null;nd.gauge.use=true;}
   lib[nid]=nd;touch(nid,true);
   nvClose();go(nid);
-  getPhotosFor(src).then(function(list){
+  copyPhotos(mid,nid);
+}
+function cleanOrig(d){
+  delete d.base;
+  (d.sections||[]).forEach(function(sec){delete sec.o;(sec.steps||[]).forEach(function(t){delete t.o;});});
+}
+function copyPhotos(from,to){
+  (masterReady[from]||Promise.resolve()).then(function(){return getPhotosFor(from);}).then(function(list){
+    var chain=Promise.resolve();
+    list.forEach(function(p){chain=chain.then(function(){return addPhoto(to,p);}).catch(function(){});});
+  });
+}
+function copyVersion(id){
+  var s0=lib[id];if(!s0||s0.isMaster)return;
+  var nd=JSON.parse(JSON.stringify(s0)),nid=newId(),now=Date.now();
+  delete nd.archived;
+  nd.id=nid;nd.grp=grpOf(id);nd.vname=vLabel(id)+' (Kopie)';
+  nd.done={};nd.counts={};nd.mats={};nd.folded={};nd.created=now;nd.updated=now;
+  lib[nid]=nd;touch(nid,true);go(nid);
+  copyPhotos(id,nid);
+}
+var masterReady={};
+function ensureMaster(g){
+  var ex=masterOf(g);if(ex)return ex;
+  var ids=groupIds(g).sort(byCreated),s0=lib[ids[0]];
+  var nd=JSON.parse(JSON.stringify(s0)),nid=newId(),now=Date.now();
+  if(s0.base){var bb=JSON.parse(JSON.stringify(s0.base));CONTENT.forEach(function(k){if(bb[k]!==undefined)nd[k]=bb[k];});}
+  delete nd.base;revertEdits(nd);
+  delete nd.archived;delete nd.vname;delete nd.wool;delete nd.needle;
+  nd.id=nid;nd.grp=g;nd.isMaster=true;
+  nd.done={};nd.counts={};nd.mats={};nd.folded={};nd.created=(s0.created||now)-1;nd.updated=now;
+  if(nd.sizes.indexOf(s0.size)>-1)nd.size=s0.size;else nd.size=nd.sizes[0]||'';
+  if(nd.gauge){nd.gauge.um=null;nd.gauge.ur=null;nd.gauge.use=true;}
+  lib[nid]=nd;touch(nid,true);
+  masterReady[nid]=Promise.resolve(getPhotosFor(ids[0])).then(function(list){
     var chain=Promise.resolve();
     list.forEach(function(p){chain=chain.then(function(){return addPhoto(nid,p);}).catch(function(){});});
+    return chain;
   });
+  return nid;
 }
 document.getElementById('nvGo').addEventListener('click',nvSubmit);
 document.getElementById('nvCancel').addEventListener('click',nvClose);
