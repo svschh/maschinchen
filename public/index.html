@@ -296,6 +296,7 @@ mark.gm{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px var(--
     <label class="nvl">Name der Version<input type="text" id="nvIn" autocomplete="off"></label>
     <label class="nvl">Wolle (Name, Farbe oder Link)<textarea id="nvWool" rows="2" spellcheck="false" placeholder="z. B. Drops Alpaca, Farbe Hellgrau, https://…"></textarea></label>
     <label class="nvl">Nadelstärke<input type="text" id="nvNeedle" autocomplete="off" placeholder="z. B. 4 mm"></label>
+    <label class="nvl">Link zum Kaufen der Wolle<input type="text" id="nvLink" autocomplete="off" inputmode="url" placeholder="https://…"></label>
     <div class="row"><button class="btn ghost" id="nvCancel" type="button">Abbrechen</button><button class="btn primary" id="nvGo" type="button">Anlegen</button></div>
   </div>
 </div>
@@ -965,7 +966,7 @@ function renderPattern(d){
 
   h+='<div class="p-head"><span class="eyebrow">'+esc(CRAFT[d.craft]||'Handarbeit')+'</span><h1>'+esc(d.title)+'</h1>';
   h+=d.isMaster?'<div class="banner"><p><b>Ursprungsanleitung.</b> Neue Versionen starten mit dieser Fassung. Änderungen hier gelten nicht für bereits angelegte Versionen.</p></div>':'<div class="vrow"><span class="sizehint">Version: <b>'+esc(vLabel(route))+'</b></span><button class="btn ghost" data-act="nv-rename" type="button">Bearbeiten</button></div>';
-  if(d.wool||d.needle)h+='<dl class="meta">'+(d.wool?'<dt>Meine Wolle</dt><dd>'+escL(d.wool)+'</dd>':'')+(d.needle?'<dt>Meine Nadeln</dt><dd>'+esc(d.needle)+'</dd>':'')+'</dl>';
+  if(d.wool||d.needle||d.woolLink)h+='<dl class="meta">'+(d.wool?'<dt>Meine Wolle</dt><dd>'+escL(d.wool)+'</dd>':'')+(d.woolLink?'<dt>Wolle kaufen</dt><dd>'+escL(d.woolLink)+'</dd>':'')+(d.needle?'<dt>Meine Nadeln</dt><dd>'+esc(d.needle)+'</dd>':'')+'</dl>';
   if(s.pct===100)h+='<span class="done-flag">Fertig</span>';
   if(isArch(d))h+='<div class="banner"><p>Diese Version liegt im Archiv'+(s.pct===100?' (abgeschlossen)':'')+'.</p><button class="btn" data-act="unarch" type="button">Wieder in Arbeit nehmen</button></div>';
   if(d.sizes.length>1)h+='<p class="sizehint">Markierte Zahlen gelten für Größe '+esc(d.size)+'.</p>';
@@ -1653,20 +1654,21 @@ function nvOpen(mode,t){
   nvIn.value=mode==='new'?'Version '+(groupIds(t).length+1):vLabel(t);
   document.getElementById('nvWool').value=d0?d0.wool||'':'';
   document.getElementById('nvNeedle').value=d0?d0.needle||'':'';
+  document.getElementById('nvLink').value=d0?d0.woolLink||'':'';
   nvEl.hidden=false;setTimeout(function(){nvIn.focus();nvIn.select();},50);
 }
 function nvClose(){nvEl.hidden=true;nvMode='';}
 function nvSubmit(){
   var name=nvIn.value.trim();
-  var wool=document.getElementById('nvWool').value.trim(),needle=document.getElementById('nvNeedle').value.trim();
-  if(nvMode==='rename'){var dd=lib[nvTarget];if(dd){dd.vname=name;dd.wool=wool;dd.needle=needle;touch(nvTarget,true);}nvClose();render();return;}
+  var wool=document.getElementById('nvWool').value.trim(),needle=document.getElementById('nvNeedle').value.trim(),wlink=document.getElementById('nvLink').value.trim();
+  if(nvMode==='rename'){var dd=lib[nvTarget];if(dd){dd.vname=name;dd.wool=wool;dd.needle=needle;dd.woolLink=wlink;touch(nvTarget,true);}nvClose();render();return;}
   if(nvMode!=='new')return;
   var g=nvTarget,ids=groupIds(g);
   if(!ids.length){nvClose();return;}
   var mid=ensureMaster(g),m=lib[mid],nd=JSON.parse(JSON.stringify(m)),nid=newId(),now=Date.now();
   cleanOrig(nd);
   delete nd.isMaster;delete nd.archived;
-  nd.id=nid;nd.grp=g;nd.vname=name||('Version '+(ids.length+1));nd.wool=wool;nd.needle=needle;
+  nd.id=nid;nd.grp=g;nd.vname=name||('Version '+(ids.length+1));nd.wool=wool;nd.needle=needle;nd.woolLink=wlink;
   nd.done={};nd.counts={};nd.mats={};nd.folded={};nd.created=now;nd.updated=now;
   if(nd.sizes.indexOf(m.size)<0)nd.size=nd.sizes[0]||'';
   if(nd.gauge){nd.gauge.um=null;nd.gauge.ur=null;nd.gauge.use=true;}
@@ -1700,7 +1702,7 @@ function ensureMaster(g){
   var nd=JSON.parse(JSON.stringify(s0)),nid=newId(),now=Date.now();
   if(s0.base){var bb=JSON.parse(JSON.stringify(s0.base));CONTENT.forEach(function(k){if(bb[k]!==undefined)nd[k]=bb[k];});}
   delete nd.base;revertEdits(nd);
-  delete nd.archived;delete nd.vname;delete nd.wool;delete nd.needle;
+  delete nd.archived;delete nd.vname;delete nd.wool;delete nd.needle;delete nd.woolLink;
   nd.id=nid;nd.grp=g;nd.isMaster=true;
   nd.done={};nd.counts={};nd.mats={};nd.folded={};nd.created=(s0.created||now)-1;nd.updated=now;
   if(nd.sizes.indexOf(s0.size)>-1)nd.size=s0.size;else nd.size=nd.sizes[0]||'';
@@ -1715,6 +1717,7 @@ function ensureMaster(g){
 }
 document.getElementById('nvGo').addEventListener('click',nvSubmit);
 document.getElementById('nvCancel').addEventListener('click',nvClose);
+document.getElementById('nvLink').addEventListener('keydown',function(ev){if(ev.key==='Enter')nvSubmit();});
 document.getElementById('nvNeedle').addEventListener('keydown',function(ev){if(ev.key==='Enter')nvSubmit();});
 nvIn.addEventListener('keydown',function(ev){if(ev.key==='Enter')nvSubmit();if(ev.key==='Escape')nvClose();});
 nvEl.addEventListener('click',function(ev){if(ev.target===nvEl)nvClose();});
