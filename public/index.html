@@ -315,7 +315,7 @@ var CRAFT={haekeln:'Häkeln',stricken:'Stricken',naehen:'Nähen',sonstiges:'Hand
 var LSKEY='anleitungslog.v1', SEEDKEY='anleitungslog.seeded';
 var app=document.getElementById('app');
 var lib={}, dirty={}, ver={}, timers={}, deleted={}, store=null, queue=Promise.resolve(), ready=false;
-var editMode=false;
+var editMode=false,confirmGrpDel='';
 var storeNote='',slow=false,route='', confirmDel=false, confirmReset=false;
 var photoList=[], watchId='', unwatch=null, photoMsg='', lbIndex=null, lbConfirm=false, sz=null, MAXPH=12;
 
@@ -856,7 +856,7 @@ function verCard(id,arch){
     '<span class="mono">'+s.n+' / '+s.t+'</span></div></div></button></li>';
 }
 function renderGroup(g){
-  var ids=groupIds(g).sort(byCreated),first=lib[ids[0]];
+  var ids=groupIds(g).sort(byCreated),first=lib[ids[0]]||lib[masterOf(g)];
   var act=ids.filter(function(i){return !isArch(lib[i]);}).sort(function(a,b){return (lib[b].updated||0)-(lib[a].updated||0);});
   var arch=ids.filter(function(i){return isArch(lib[i]);}).sort(function(a,b){return (lib[b].updated||0)-(lib[a].updated||0);});
   var h='<div class="bar"><div class="bar-in"><button class="back" data-act="back" type="button">‹ Alle Anleitungen</button></div></div>';
@@ -868,15 +868,19 @@ function renderGroup(g){
   if(arch.length){
     h+='<span class="eyebrow sec-h" style="display:block">Archiviert ('+arch.length+')</span><ul class="cards">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>';
   }
+  if(confirmGrpDel===g){
+    h+='<div class="foot"><span class="q">Die ganze Anleitung mit allen Versionen und der Ursprungsanleitung löschen?</span><div class="row"><button class="btn danger" data-act="grp-del-yes" data-id="'+esc(g)+'" type="button">Ja, ganze Anleitung löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div></div>';
+  }else h+='<div class="row" style="margin-top:26px"><button class="btn ghost" data-act="grp-del" data-id="'+esc(g)+'" type="button">Ganze Anleitung löschen</button></div>';
   h+='<span class="eyebrow sec-h" style="display:block">Ursprungsanleitung</span><p class="sizehint">Neue Versionen starten immer mit dieser Fassung. Änderungen daran gelten nur für neue Versionen, bestehende bleiben unverändert.</p><div class="row" style="margin-top:10px"><button class="btn" data-act="master-open" data-id="'+esc(g)+'" type="button">Ursprungsanleitung öffnen</button><button class="btn ghost" data-act="master-replace" data-id="'+esc(g)+'" type="button">Aktualisierte JSON einspielen</button></div>';
   app.innerHTML=h;
 }
 function renderLibrary(){
   var groups={};
-  Object.keys(lib).forEach(function(id){if(lib[id].isMaster)return;var g=grpOf(id);(groups[g]=groups[g]||[]).push(id);});
+  Object.keys(lib).forEach(function(id){var g=grpOf(id);(groups[g]=groups[g]||[]).push(id);});
   var gids=Object.keys(groups).sort(function(a,b){
-    function mx(g){return Math.max.apply(null,groups[g].map(function(i){return lib[i].updated||0;}));}
-    return mx(b)-mx(a);
+    function mx(g){return Math.max.apply(null,groups[g].filter(function(i){return !lib[i].isMaster;}).map(function(i){return lib[i].updated||0;}).concat([0]));}
+    function mm(g){return Math.max.apply(null,groups[g].map(function(i){return lib[i].updated||0;}));}
+    return (mx(b)||mm(b))-(mx(a)||mm(a));
   });
   var h='<div class="lib-head"><span class="eyebrow">Meine Anleitungen</span><h1>Maschinchen</h1>'+
     '<p>Importiere eine Anleitung, wähle deine Größe und hake Schritt für Schritt ab.</p>'+
@@ -887,17 +891,19 @@ function renderLibrary(){
       '<button class="btn" data-act="example" type="button">Beispiel laden</button></div>';
   }else{
     h+='<ul class="cards">'+gids.map(function(g){
-      var ids=groups[g].sort(byCreated),active=ids.filter(function(i){return !isArch(lib[i]);});
+      var ids=groups[g].filter(function(i){return !lib[i].isMaster;}).sort(byCreated),mst=lib[masterOf(g)];
+      var active=ids.filter(function(i){return !isArch(lib[i]);});
       var pool=(active.length?active:ids).slice().sort(function(a,b){return (lib[b].updated||0)-(lib[a].updated||0);});
-      var d=lib[pool[0]],s=stats(d),cv='';
-      for(var k=0;k<ids.length;k++){if(lib[ids[k]].cover){cv=lib[ids[k]].cover;break;}}
-      var info=ids.length+' '+(ids.length===1?'Version':'Versionen')+(ids.length>1&&active.length!==ids.length?' · '+active.length+' in Arbeit':'');
+      var d=pool.length?lib[pool[0]]:mst,s=pool.length?stats(d):{n:0,t:0,pct:0},cv='';
+      var cvl=ids.concat(mst?[masterOf(g)]:[]);
+      for(var k=0;k<cvl.length;k++){if(lib[cvl[k]].cover){cv=lib[cvl[k]].cover;break;}}
+      var info=!ids.length?'Keine Version':ids.length+' '+(ids.length===1?'Version':'Versionen')+(ids.length>1&&active.length!==ids.length?' · '+active.length+' in Arbeit':'');
       return '<li><button class="card" data-act="open-grp" data-id="'+esc(g)+'" type="button">'+
         (cv?'<img class="cover" src="'+esc(cv)+'" alt="">':'')+'<div class="card-main">'+
         '<div class="card-top"><span class="eyebrow">'+esc(CRAFT[d.craft]||'Handarbeit')+'</span><span class="chip">'+esc(info)+'</span></div>'+
-        '<h2>'+esc(lib[ids[0]].title)+'</h2>'+
-        '<div class="meter"><div class="track"><i class="'+(s.pct===100?'full':'')+'" style="width:'+s.pct+'%"></i></div>'+
-        '<span class="mono">'+s.n+' / '+s.t+'</span></div></div></button></li>';
+        '<h2>'+esc((lib[ids[0]]||mst).title)+'</h2>'+
+        (pool.length?'<div class="meter"><div class="track"><i class="'+(s.pct===100?'full':'')+'" style="width:'+s.pct+'%"></i></div>'+
+        '<span class="mono">'+s.n+' / '+s.t+'</span></div>':'')+'</div></button></li>';
     }).join('')+'</ul>';
     h+='<div class="row" style="margin-top:16px"><button class="btn ghost" data-act="example" type="button">Beispiel hinzufügen</button></div>';
   }
@@ -1010,11 +1016,11 @@ function renderPattern(d){
   if(confirmReset){
     h+='<span class="q">Alle Häkchen und Zähler zurücksetzen?</span><div class="row"><button class="btn danger" data-act="reset-yes" type="button">Ja, zurücksetzen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div>';
   }else if(confirmDel){
-    h+='<span class="q">Diese Anleitung samt Fortschritt löschen?</span><div class="row"><button class="btn danger" data-act="del-yes" type="button">Ja, löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div>';
+    h+='<span class="q">Diese Version samt Fortschritt löschen? Die Anleitung bleibt erhalten.</span><div class="row"><button class="btn danger" data-act="del-yes" type="button">Ja, löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div>';
   }else{
     h+='<div class="row"><button class="btn" data-act="exp-dl" type="button">Als JSON herunterladen</button><button class="btn ghost" data-act="exp-copy" type="button">JSON kopieren</button></div>';
     if(expMsg)h+='<p class="sizehint">'+esc(expMsg)+'</p>';
-    h+='<div class="row">'+((isArch(d)||d.isMaster)?'':'<button class="btn ghost" data-act="arch" type="button">In Archiv verschieben</button>')+(d.isMaster?'':'<button class="btn ghost" data-act="copy-ver" type="button">Version kopieren</button>')+'<button class="btn ghost" data-act="reset" type="button">Fortschritt zurücksetzen</button>'+(d.isMaster?'':'<button class="btn ghost" data-act="del" type="button">Anleitung löschen</button>')+'</div>';
+    h+='<div class="row">'+((isArch(d)||d.isMaster)?'':'<button class="btn ghost" data-act="arch" type="button">In Archiv verschieben</button>')+(d.isMaster?'':'<button class="btn ghost" data-act="copy-ver" type="button">Version kopieren</button>')+'<button class="btn ghost" data-act="reset" type="button">Fortschritt zurücksetzen</button>'+(d.isMaster?'':'<button class="btn ghost" data-act="del" type="button">Version löschen</button>')+'</div>';
   }
   h+='</div>';
   app.innerHTML=h;
@@ -1022,13 +1028,13 @@ function renderPattern(d){
 
 function render(){
   if(!ready){app.innerHTML='<div class="loading">Lade Anleitungen</div>'+(slow?'<div class="loading"><p>Das dauert ungewöhnlich lange.</p><button class="btn" onclick="location.reload()" type="button">Neu laden</button></div>':'');return;}
-  if(route&&route.indexOf('g:')===0){if(!groupIds(route.slice(2)).length)route='';}
+  if(route&&route.indexOf('g:')===0){if(!groupIds(route.slice(2)).length&&!masterOf(route.slice(2)))route='';}
   else if(route&&!lib[route])route='';
   syncWatch();
   if(route&&route.indexOf('g:')===0)renderGroup(route.slice(2));else if(route)renderPattern(lib[route]);else renderLibrary();
   renderLb();
 }
-function go(id){editMode=false;expMsg='';route=id||'';confirmDel=false;confirmReset=false;lbIndex=null;lbConfirm=false;render();window.scrollTo(0,0);}
+function go(id){confirmGrpDel='';editMode=false;expMsg='';route=id||'';confirmDel=false;confirmReset=false;lbIndex=null;lbConfirm=false;render();window.scrollTo(0,0);}
 
 /* ---------- Aktionen ---------- */
 function setStep(d,id,on){
@@ -1049,10 +1055,12 @@ function onAct(act,el){
     case 'master-open':go(ensureMaster(id));return;
     case 'master-replace':openImport(id);return;
     case 'copy-ver':if(d)copyVersion(route);return;
-    case 'cancel':confirmDel=false;confirmReset=false;render();return;
+    case 'cancel':confirmDel=false;confirmReset=false;confirmGrpDel='';render();return;
+    case 'grp-del':confirmGrpDel=id;render();return;
+    case 'grp-del-yes':delGroup(id);return;
     case 'reset':confirmReset=true;confirmDel=false;render();return;
     case 'del':confirmDel=true;confirmReset=false;render();return;
-    case 'del-yes':var rid=route,rg=grpOf(rid);route='';confirmDel=false;removeDoc(rid);route=groupIds(rg).length?'g:'+rg:'';render();window.scrollTo(0,0);return;
+    case 'del-yes':var rid=route,rg=grpOf(rid);ensureMaster(rg);route='';confirmDel=false;removeDoc(rid);route='g:'+rg;render();window.scrollTo(0,0);return;
   }
   if(!d)return;
   switch(act){
@@ -1685,6 +1693,12 @@ function copyPhotos(from,to){
     var chain=Promise.resolve();
     list.forEach(function(p){chain=chain.then(function(){return addPhoto(to,p);}).catch(function(){});});
   });
+}
+function delGroup(g){
+  var all=Object.keys(lib).filter(function(i){return grpOf(i)===g;});
+  confirmGrpDel='';route='';
+  all.forEach(function(i){removeDoc(i);});
+  render();window.scrollTo(0,0);
 }
 function copyVersion(id){
   var s0=lib[id];if(!s0||s0.isMaster)return;
