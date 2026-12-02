@@ -248,7 +248,7 @@ mark.gm{background:transparent;color:inherit;box-shadow:inset 0 0 0 1.5px var(--
 .ggp{display:contents}
 .ggf .sizehint{grid-column:1/-1}
 .ggf h3{grid-column:1/-1;font-size:1.05rem;color:var(--ink)}
-.sec-h{margin:26px 0 10px}.vtag{font:500 0.6875rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--done)}.card.arch{opacity:.78}.card.arch h2{font-weight:550}.banner{display:flex;flex-direction:column;gap:10px;align-items:flex-start;background:var(--sheet);border:1.5px solid var(--done);border-radius:6px;padding:12px 14px;margin-top:6px}.banner p{margin:0}.nvl{display:flex;flex-direction:column;gap:4px;font-size:0.875rem;color:var(--muted)}.nvl textarea{min-height:64px}.vcard{margin:-6px 0 10px;font-size:0.875rem;color:var(--muted);overflow-wrap:anywhere}.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vrow .btn{min-height:36px;padding:0 12px;font-size:0.875rem}
+.sec-h{margin:26px 0 10px}.arch-tg{display:block;background:none;border:0;padding:0;cursor:pointer;text-align:left}.arch-tg:focus-visible{outline:2px solid currentColor;outline-offset:3px}.vtag{font:500 0.6875rem/1 var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--done)}.card.arch{opacity:.78}.card.arch h2{font-weight:550}.banner{display:flex;flex-direction:column;gap:10px;align-items:flex-start;background:var(--sheet);border:1.5px solid var(--done);border-radius:6px;padding:12px 14px;margin-top:6px}.banner p{margin:0}.nvl{display:flex;flex-direction:column;gap:4px;font-size:0.875rem;color:var(--muted)}.nvl textarea{min-height:64px}.vcard{margin:-6px 0 10px;font-size:0.875rem;color:var(--muted);overflow-wrap:anywhere}.vrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.vrow .btn{min-height:36px;padding:0 12px;font-size:0.875rem}
 @media (min-width:640px){.ov{align-items:center;padding:24px}.dlg{border-radius:10px;border-bottom:1.5px solid var(--ink)}}
 @media (max-width:640px){html{font-size:14px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -866,7 +866,7 @@ function renderGroup(g){
   h+='<span class="eyebrow sec-h" style="display:block">In Arbeit ('+act.length+')</span>';
   h+=act.length?'<ul class="cards">'+act.map(function(i){return verCard(i,false);}).join('')+'</ul>':'<p class="sizehint">Keine Version in Arbeit.</p>';
   if(arch.length){
-    h+='<button class="btn ghost" data-act="arch-toggle" type="button" aria-expanded="'+(archOpen?'true':'false')+'" style="margin-top:22px">'+(archOpen?'▾':'▸')+' Archiviert ('+arch.length+')</button>'+(archOpen?'<ul class="cards" style="margin-top:12px">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>':'');
+    h+='<button class="eyebrow sec-h arch-tg" data-act="arch-toggle" type="button" aria-expanded="'+(archOpen?'true':'false')+'">'+(archOpen?'▾':'▸')+' Archiviert ('+arch.length+')</button>'+(archOpen?'<ul class="cards">'+arch.map(function(i){return verCard(i,true);}).join('')+'</ul>':'');
   }
   if(confirmGrpDel===g){
     h+='<div class="foot"><span class="q">Die ganze Anleitung mit allen Versionen und der Ursprungsanleitung löschen?</span><div class="row"><button class="btn danger" data-act="grp-del-yes" data-id="'+esc(g)+'" type="button">Ja, ganze Anleitung löschen</button><button class="btn ghost" data-act="cancel" type="button">Abbrechen</button></div></div>';
